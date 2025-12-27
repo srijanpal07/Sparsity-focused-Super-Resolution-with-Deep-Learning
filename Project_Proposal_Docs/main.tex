@@ -1,0 +1,157 @@
+\documentclass{article}
+\usepackage{style,times}
+\usepackage{lipsum}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{wrapfig,graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+% \usepackage[margin=1in]{geometry}
+
+\title{Sparsity-Focused Deep Learning for Super-Resolution}
+\lhead{EE5561 - F25 - Project Proposal}
+\rhead{\today}
+
+\author{Hershen Nair, Srijan Pal, Vasisht Natamai \\
+TEAM NAME: SUPER RESOLUTIONISTS\\
+\texttt{nair0066@umn.edu | pal00036@umn.edu | natam002@umn.edu}
+}
+
+\newcommand{\fix}{\marginpar{FIX}}
+\newcommand{\new}{\marginpar{NEW}}
+
+\finalcopy
+\begin{document}
+
+\maketitle
+\begin{abstract}
+This paper presents a method that combines sparse representation with deep-learning based image super-resolution (SR). Traditional methods such as interpolation and reconstruction based super resolution struggle to reconstruct high-frequency image details, while convolutional neural network (CNN) based approaches produce overly smooth images due to only optimizing for fidelity. To overcome these shortcomings, our new approach integrates the edge preserving strengths of traditional sparse representation with the complex feature extraction of of CNNs which helps balance both image fidelity and perception. The proposed model uses a hybrid loss function incorporating fidelity, structural, and perceptual terms which optimizes for an image that is both high-resolution and natural. The method will be evaluated on metrics such as PSNR, SSIM, and BRISQUE to demonstrate that our new approach not only surpasses state-of-the-art SR methods, but creates images that are more visually natural and convincing as well.
+\end{abstract}
+
+\section{Introduction}
+\textbf{Motivation:}The need for high-resolution (HR) images is critical across many domains, including medicine, satellite imagery, and security. In these fields, the imaging limitations often yield low-resolution (LR) images. The ability to reconstruct an LR image into an HR image is essential to fixing this problem. The primary motivation for this project is to compare two fundamentally different Super-Resolution techniques. This paper focuses on a hybrid approach using both traditional techniques such as Sparse Representation \cite{yang2010image} and Deep Learning \cite{SRCNN}.
+
+\textbf{Problem Definition:} Single Image Super-Resolution (SISR) is an inherently difficult inverse problem. For a given LR input, there exists an infinite number of HR solutions. The challenge is leveraging effective prior knowledge or data to produce visually correct HR images. This project uses contemporary Deep Learning techniques combined with traditional sparse optimization techniques to develop a model that scores high in 3 evaluation metrics outlined in section 2.4.
+% Uncomment for the insert figure code
+% \begin{wrapfigure}[14]{r}{0.45\textwidth}
+%     \centering
+%     \vspace{1ex}
+%     \fbox{\rule[2cm]{0cm}{1cm} \rule[2cm]{5cm}{0cm}}
+%     \caption{You may wrap the figure inside the text as such if you need to save space.}
+% \end{wrapfigure}
+
+
+\section{Relevant Literature Review}
+
+\subsection{Deep Learning-Based Image Super-Resolution}
+There are two general modalities in which SISR  solutions tend to fall \cite{Deep_Learning_Review}. Traditional methods such as interpolation and Contemporary methods using Deep Learning models. Traditional approaches were limited by a reliance on handcrafted features and often failed to restore critical high-frequency details. Deep learning methodologies, built upon Convolutional Neural Networks (CNNs), address these limitations by learning the non-linear mapping between low-resolution (LR) and high-resolution (HR) images to maximize objective metrics like Peak Signal-to-Noise Ratio (PSNR) and Structural Similarity Index (SSIM).
+
+\subsubsection{Traditional Methods}
+\begin{itemize}
+    \item Interpolation Based: (bilinear or bicubic) estimate the missing pixel values using mathematical interpolation functions. These methods are computationally efficient but tend to lack in restoring high-frequency details.
+    \item Reconstruction Based: (edge preserving or regularization) use prior information about the image and an optimization function to fill in missing pixel values. These methods are computationally inefficient, depending on the optimizer, and can be prone to noise or motion blur. 
+    \item Learning Based: Examples of this method include sparse representation, which will be discussed in Section 2.2.
+\end{itemize}
+
+\subsubsection{Convolutional Neural Networks}
+Convolutional Neural Networks (CNNs) are a type of feed-forward neural network trained using gradient descent. CNNs are used a lot in image classification and restoration problems due to their unique characteristics of prioritizing local connectivity and weight sharing mechanisms \cite{Deep_Learning_Review}. The Super Resolution Convolutional Neural Network (SRCNN) established the first end-to-end pipeline, using a pre-upsampling strategy (input up-sampled via Bicubic interpolation) followed by feature extraction, non-linear mapping, and reconstruction. The model architecture can be seen in Figure 1. 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{Architecture-of-the-superresolution-convolutional-neural-network-SRCNN-scheme-used-in.png}
+    \caption{SRCNN Architecture}
+    \label{fig:placeholder}
+\end{figure}
+
+
+\subsection{Sparse Representation}
+The sparse representation method of super-resolution is a powerful alternative to traditional methods like interpolation. This method, proposed by \cite{yang2010image}, is that small image patches can be well-represented by a sparse linear combination of elements from an over-complete dictionary learned from training data. These elements include features like edges and patterns. The algorithm is as follows, two dictionaries ($D_l$ and $D_h$) represent elements from both low-resolution and corresponding high-resolution images, respectively, from the training data. These dictionaries are trained jointly such that the same sparse coefficient ($\alpha$) describes corresponding structures in both the low- and high-resolution patches. Once trained, the algorithm finds the sparse coefficient, $\alpha$, of each low-resolution patch from $D_l$ and uses it to index $D_h$ to get the corresponding high-resolution features and reconstruct the high-resolution patch. Finally, these patches are reconstructed to form a high-res version of the original low-res image. This method replaces the need for large patch databases with a compact learned representation, letting us recover high-frequency components like edges and textures more efficiently. It also ensures these edges and textures are sharper compared to many traditional methods. One limitation is that dictionary training is computationally expensive.
+
+\subsection{Limitations of the SRCNN}
+While the Super-Resolution Convolutional Neural Network (SRCNN) is a crucial step in improving image enhancement, its not without its limitations. The paper by \cite{Ward:2019} identified some core limitations by evaluating SRCNN on metrics of BRISQUE, SSIM, and PSNR.
+\begin{itemize}
+    \item SRCNN struggled to reconstruct images degraded with JPEG compression as it isn't trained to correct compression artifacts, leaving those low-resolution artifacts to persist in the final image
+    \item Successive image correcting tends to highlight unnatural edges, leading to an unnatural image.
+    \item Increasing the scaling factor reduces image quality. Lower scaling factors produce clear improvements in sharpening/enhancing the image.
+\end{itemize}
+
+% --- SECTION 2.4 ---
+\subsection{Quantitative Evaluation Metrics}
+To check the effectiveness of the SR, we need to look at a mix of Image Quality Assessment metrics (IQA). That means not just the “full-reference” measures that compare against ground truth, but also the “no-reference” scores that focus more on how natural or realistic the image looks \cite{Ward:2019}. Using both gives us a clear picture of whether our classical model with the deep learning approach is able to achieve a superior trade-off between pixel accuracy and perceptual realism compared to the existing works in this field.
+
+\subsubsection{Peak Signal-to-Noise Ratio (PSNR)}
+PSNR is a "full-reference" metric measured in decibels ($\text{dB}$), serving as a direct measure of pixel-wise reconstruction fidelity. It uses the Mean Squared Error (MSE). Our method's objective will be to maximize PSNR by minimizing MSE. For two images $I$, the HR reference and $K$ the SR output of size $M \times N$, the calculation is the following:
+% PSNR Equation
+\begin{equation}
+\label{eq:psnr}
+\text{PSNR} = 10 \cdot \log_{10} \left( \frac{\text{MAX}_I^2}{\text{MSE}} \right)
+\end{equation}
+where $\text{MAX}_I$ is the maximum possible pixel value, and MSE is defined as:
+\begin{equation}
+\text{MSE} = \frac{1}{M N} \sum_{i=1}^{M} \sum_{j=1}^{N} [I(i, j) - K(i, j)]^2
+\end{equation}
+While PSNR is essential for measuring fidelity, maximizing PSNR often results in overly smooth, unrealistic images.
+
+\subsubsection{Structural Similarity (SSIM)}
+SSIM is also a "full-reference" metric that is considered a more perceptually relevant measure than PSNR. It focuses on the similarity of structural information- specifically luminance ($\mu$), contrast ($\sigma^2$), and structure ($\sigma_{xy}$) - between corresponding image patches $x$ (SR) and $y$ (HR). The goal for our model is to maximize SSIM (closer to 1) by accurately recovering critical high-frequency details. The SSIM index for a patch is defined as:
+% SSIM Equation
+\begin{equation}
+\label{eq:ssim}
+\text{SSIM}(x, y) = \frac{(2\mu_x \mu_y + C_1)(2\sigma_{xy} + C_2)}{(\mu_x^2 + \mu_y^2 + C_1)(\sigma_x^2 + \sigma_y^2 + C_2)}
+\end{equation}
+where $\mu$ represents the mean (luminance), $\sigma^2$ is the variance (contrast), and $\sigma_{xy}$ is the covariance (structure) of the patches, with $C_1$ and $C_2$ being small stabilizing constants.
+
+\subsubsection{Blind/Referenceless Image Spatial Quality Evaluator (BRISQUE)}
+BRISQUE is a "no-reference" metric, meaning it does not require a ground-truth HR image. The BRISQUE algorithm is designed to predict human-assigned quality scores by modeling deviations from expected natural scene statistics (NSS) \cite{Ward:2019}. Since deep learning models optimized for fidelity (PSNR/SSIM) often produce smooth results, minimizing the BRISQUE score is important for validating the perceptual realism of the reconstructed image.
+% --- END OF SECTION 2.4 ---
+
+
+\section{Proposed Approach}
+
+
+
+% --- SUBSECTION 3.1 ---
+\subsection{Performance Objectives}
+
+Our hybrid approach is built to get the best of both worlds: the classical Sparse Representation method, which is really good at bringing back sharp edges and structures (helping with SSIM), and modern Deep Learning, which is great at learning complex features. We think this mix will give us a better balance between fidelity and perception. To do that, we use a hybrid loss function with three parts: a fidelity term (like L1 loss for strong PSNR), a structural term (SSIM loss to keep shapes and details), and a perceptual term (an adversarial loss, usually through GANs, to lower BRISQUE). By putting all of these together, the goal isn’t just to to surpass current State-of-the-Art (SOTA) methods in standard PSNR/SSIM scores, but also to generate images that actually look more natural and convincing to people—so we also score well on perceptual metrics like BRISQUE.
+% --- END OF SECTION 3.1 ---
+\subsection{Execution Plan}
+\begin{enumerate}
+    \item October 21-30: Download the Image Super Resolution dataset pulled from Kaggle linked here: 
+    \href{https://www.kaggle.com/datasets/adityachandrasekhar/image-super-resolution/data}{Image Resolution Dataset} \cite{kaggle}. Split data set into Training, Testing, and Final validation sets that will be used for all three models. Pull pre-existing SRCNN PyTorch Implementation from open-source code linked here: \href{https://www.kaggle.com/code/balmukund/super-resolution-srcnn}{Super-Resolution-SRCNN} \cite{SRCNN} and train SRCNN Model
+
+    \item November 4-18: Implement traditional super-resolution model in Python as described in \textit{Image Super-Resolution Via Sparse Representation}\cite{yang2010image}. Analyze and compare results using BRISQUE, SSIM, and PSNR. Compile intermediate report
+
+   \item November 20 - December 2: Implement a new model combining the SRCNN with an L1 loss penalty to effectively "add" sparscity into the CNN model. Compare results using the 3 evaluation metrics. Expirment with different hyper-parameters in the new SRCNN model to check if it can be improved. Begin compiling final report
+
+   \item December 4-14: Complete final report for submission
+\end{enumerate}
+
+
+% \section{Some Tips - Please Delete This Section}
+% - You should only change \verb|main.tex| and \verb|refs.bib| files. The latter is where you will be adding your citations. For getting the \verb|BibTeX| information of a paper easily, you may use Google Scholar and click the \emph{BibTeX} button on the bottom left after clicking the \emph{cite} button.
+
+% - You can add more sections or delete any section (excluding abstract and introduction) if needed provided that you include everything necessary in the rubric.
+
+% \underline{Citations:} When the authors or the publication are included in the sentence, the citation should not be in parenthesis using \verb|\citet{}| (as in ``See \citet{goodfellow2016deep} for more information.''). Otherwise, the citation should be in parenthesis using \verb|\citep{}| (as in ``Deep learning shows promise to make progress towards AI~\citep{goodfellow2016deep}.'').
+
+% \underline{Extra Items:} To further strengthen your project proposal, you can add figures, tables or some preliminary results to help explain your idea. Be sure to mention them in your text, like: "Fig.\ref{fig:fig1} demonstrates that...".
+
+% Uncomment to use figure code
+% \begin{figure}[t]
+% \begin{center}
+% \fbox{\rule[2cm]{0cm}{1cm} \rule[2cm]{10cm}{0cm}}
+% \end{center}
+% \caption{Sample figure caption.}
+% \label{fig:fig1}
+% \end{figure}
+
+\subsubsection*{Role Assignments}
+\textbf{Author1: Hershen Nair} Sparse Representation Implementation\\
+\textbf{Author2: Srijan Pal} Final Evaluation Comparison and Testing\\
+\textbf{Author3: Vasisht Natamai} SRCNN Implementation
+
+
+\bibliography{refs}
+\bibliographystyle{refs}
+
+\end{document}

@@ -1,0 +1,341 @@
+\documentclass{article}
+\usepackage{style,times}
+\usepackage{lipsum}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{wrapfig,graphicx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{subcaption} % Required for \subfloat
+\usepackage{amsmath}
+\usepackage{tabularx}
+
+
+
+\title{Sparsity Focused Super Resolution with Deep Learning}
+\lhead{EE5561 - F25 - Project Intermediate Report}
+\rhead{\today}
+
+\author{Hershen Nair, Srijan Pal, Vasisht Natamai \\
+Super Resolutionists \\
+\texttt{nair0066@umn.edu | pal00036@umn.edu | natam002@umn.edu}
+}
+
+\newcommand{\fix}{\marginpar{FIX}}
+\newcommand{\new}{\marginpar{NEW}}
+
+\finalcopy
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper presents Deep Sparse Feature Super-Resolution (DSFSR), a novel approach developed in response to feedback suggesting the need for greater complexity and technical depth over the initial proposal. Moving beyond the limitations of the shallow SRCNN and standard loss functions, we utilize a deeper, residual network architecture. The core innovation is the direct integration of sparse representation by imposing an $\text{L}_1$ sparsity constraint on intermediate feature maps. This sparsity constraint compels the network to maintain a high-quality, edge-preserving feature representation, directly addressing the need for a more substantial hybrid model than simple regularization. The model is optimized using a hybrid loss incorporating fidelity, structural, and perceptual terms. We perform thorough evaluation using standard metrics (PSNR, SSIM) alongside advanced, distributional perceptual metrics like LPIPS and FID (as suggested), with results visualized via Violin Plots to demonstrate a superior trade-off in realism and accuracy. Current work focuses on End-to-End Dictionary Learning for deeper integration of sparse priors, further enhancing the project's technical scope.
+\end{abstract}
+
+\section{Introduction}
+The need for High-Resolution (HR) images is critical in fields like medicine, surveillance, and remote sensing. Single Image Super-Resolution (SISR) is the inverse problem of reconstructing a visually correct HR image from a single Low-Resolution (LR) input, requiring effective prior knowledge to succeed. \\ 
+
+\textbf{Project Motivation and Evolution:} Our initial proposal, which focused on combining the shallow and dated SRCNN architecture with standard $\text{L}_1$ regularization, was deemed insufficient in complexity for a graduate-level project. In response, this project evolved to a more advanced, integrated hybrid approach. The primary motivation is to integrate the structural and edge-preserving benefits of sparse feature representation directly into a deeper, residual-based Convolutional Neural Network (CNN). This technical shift ensures greater novelty and a more complex foundation.
+
+\textbf{Problem Definition:} This project addresses the challenge of creating a two-stage Super-Resolution system using a fundamental integration of sparse optimization.
+\begin{itemize}
+    \item \textbf{Intermediate Report Focus (DSFSR):} We first focus on Deep Sparse Feature Super-Resolution (DSFSR), a model that imposes an $\text{L}_1$ sparsity constraint on intermediate feature maps to balance fidelity and perceptual quality.
+    \item \textbf{Final Report Focus (EDLSR and SR-INR):} The next objective for the final stage of the project is to implement a more complex End-to-End Dictionary Learning system, where the sparse priors are learned jointly with the network weights. The parallel objective is to explore SR using a Generative Implicit Prior, where the traditional dictionary is replaced by an Implicit Neural Representation (INR). 
+\end{itemize}
+The evaluation goal for DSFSR is to demonstrate superior performance across a diverse set of metrics, balancing pixel fidelity (PSNR, SSIM) with perceptual quality (BRISQUE, LPIPS, FID).
+
+\section{Related Works (Updated from proposal)}
+
+\subsection{Very Deep Super Resolution (VDSR)}
+VDSR is a highly accurate single-image super-resolution (SR) method proposed by Jiwon Kim, Jung Kwon Lee and Kyoung Mu Lee in 2016. It uses a very deep convolutional network inspired by the VGG-net architecture. It addresses the limitations of earlier, shallower CNNs like SRCNN by increasing network depth to 20 weight layers \cite{VDSR}.
+The core idea of VDSR is that increasing network depth allows the model to utilize more contextual information and boost accuracy. 
+\begin{itemize}
+    \item \textbf{Utilize More Contextual Information:} By cascading small $3 \times 3$ filters many times, the network exploits contextual information over very large image regions (a large receptive field), which is crucial for detail recovery in the SR problem.
+    \item \textbf{Boost Accuracy:} The depth shows a significant improvement in accuracy over shallow models. VDSR outperformed SRCNN by a large margin \cite{VDSR}.
+\end{itemize}
+
+\subsection{End-To-End Super Resolution (SRDD)}
+The SRDD paper proposes an End-to-End Super-Resolution Network with a Deep Dictionary (SRDD), aiming to fuse traditional sparse-coding methods with deep learning \cite{EDLSR}. Historically, sparse coding explicitly learned high/low-resolution dictionaries, a multi-step process that the SRCNN replaced entirely with implicit dictionary learning via a multi-layered CNN. The core motivation for SRDD is that conventional deep-learning methods, including state-of-the-art ones, suffer significant performance degradation on out-of-domain images because their implicitly learned HR dictionaries are "fragile" to differences in input degradation. SRDD solves this by explicitly learning the high-resolution dictionary $D_H$ using a generator network, where a separate main network predicts the coefficients ($\alpha$) for $D_H$ to reconstruct the image\cite{EDLSR}.
+
+\subsection{Sparsity Drivin Compressed Implicit Neural Representations (SINR)}
+The SINR paper provides a key insight for SR models using Implicit Neural Representations (INR) as a generator \cite{INR}. INRs are simple neural networks that define an image as a continuous function, freeing SR from fixed resolutions. The SINR concept shows that the weights of these INRs are naturally compressible, similar to how images are compressed, because the weights tend to follow a Gaussian distribution\cite{INR}. Using Compressed Sensing (CS), the INR's large weight vectors ($\mathbf{w}$) can be turned into a much smaller, sparse code ($\mathbf{x}$), requiring far less storage. This is achieved using a Random Sensing Matrix ($\mathbf{A}$) that the receiver can recreate using a simple seed, meaning no extra data needs to be sent. For SR models, this confirms that making the latent code ($\mathbf{z}$) sparse is effective, and, more importantly, it offers a path to building an $\text{INR}$ generator ($\mathbf{G}_\theta$) that is highly compact and efficient, reducing the model's size significantly without losing image quality.
+
+
+
+\section{Methodology (updated)}
+\subsection{Sparse Representation Implementation}
+While performing Sparse Representation, we jointly trained two dictionaries and use them as inputs along with the low-resolution image to construct a high-resolution image. The Python implementation used for this Sparse Representation method was heavily based on the GitHub repository \cite{brunovox2023scsr}. The training and validation datasets for the low and high resolution images were obtained from Kaggle \cite{kaggle}. The results of this implementation will be compared to the others to gauge their relative performances.
+
+\begin{itemize}
+    \item \textbf{Dictionary Training:} Taking a dataset of low and high resolution images, the implementation learns two dictionaries, $\mathbf{D}_l$ for low-resolution patches and $\mathbf{D}_h$ for high-resolution patches, each containing image atoms from the patches. These dictionaries elements are related via the sparse code $\alpha$.
+    \item \textbf{Super Resolution via Sparse Representation:} For a low-resolution image $\mathbf{Y}$, a high-resolution image, $\mathbf{X}^*$, is reconstructed with the Sparse Representation Algorithm. As an input, the algorithm takes the two training dictionaries $\mathbf{D}_h$ and $\mathbf{D}_l$, as well as a low-resolution image $\mathbf{Y}$. The process is illustrated in the following steps. \cite{yang2010image}
+    \begin{enumerate}
+        \item The low-resolution image $\mathbf{Y}$ is divided into 3 x 3 patches.
+        \item For each 3 x 3 patch $y$, we compute the mean pixel value $m$ of $y$.
+        \item We solve $l1$-norm regularization using $\mathbf{D}$ and $y$ to find $\alpha$. 
+        $$\min_{\mathbf{\alpha}} \| \tilde{\mathbf{D}} \mathbf{\alpha} - \tilde{\mathbf{y}} \|_2^2 + \lambda \| \mathbf{\alpha} \|_1$$
+        \item Then we create the high resolution patch $x = \mathbf{D}_h \mathbf{\alpha}^*$ using the $\mathbf{D}_h$ and $\alpha$. The patch $x + m$ is added to the high resolution image, $\mathbf{X}_0$.
+        \item After searching through all the patches, the overlapping high-res patches are averaged, and the image is globally reconstructed using gradient descent. The final high-resolution image $\mathbf{X}^*$ is defined by the following $l2$ optimization problem.
+        $$\mathbf{X}^* = \arg \min_{\mathbf{X}} \| SH\mathbf{X} - \mathbf{Y} \|_2^2 + c \| \mathbf{X} - \mathbf{X}_0 \|_2^2$$
+    \end{enumerate}
+\end{itemize}
+
+
+\subsection{Replication of Current Methods}
+To establish a foundational comparison, we began by replicating key incremental Super-Resolution (SR) models, evolving from the shallow SRCNN to include crucial architectural and regularization techniques. All baseline models were trained for 50 epochs using a consistent setup to expedite comparison, leveraging pre-trained SRCNN weights from an open-source source Project \cite{kaggle}.
+\begin{enumerate}
+    \item \textbf{Incremental Baseline Development}
+    \begin{table}[H]
+    \centering
+    \begin{tabularx}{\textwidth}{|X|X|X|X|X|}
+    \hline
+        Baseline Model &Architecture  &Core Improvement  &Loss Function  &Optimizer \\ \hline
+        SRCNN Base &3-Layer CNN  &NA  &  Standard MSE Loss& SGD\\\hline
+        SRCNN + Sparsity &3-Layer CNN  &$L_1$ Regularization (on weights)  &MSE + $L_1$ Penalty  &AdamW \\\hline
+         SRCNN + Residual&3-Layer CNN  &Residual Learning: Learning difference between LR and HR image  &MSE on Residual  &AdamW \\\hline
+        SRCNN + Sparsity + Residual &3-Layer CNN & Combines Residual Learning and $L_1$ regularization  &MSE on Residual + $L_1$ Penalty   & AdamW\\\hline
+    \end{tabularx}
+    \label{tab:placeholder}
+\end{table}
+\item \textbf{Implementation Details}
+\begin{itemize}
+    \item  All models were trained for 50 epochs. The SRCNN base model used SGD for historical fidelity, while all subsequent models utilized the AdamW optimizer.
+    \item We selected AdamW due to its adaptive learning rate and effective weight decay decoupling, which ensures the $\text{L}_2$ regularization term remains independent and effective against the adaptive scaling, unlike standard Adam.
+    \item In models incorporating a residual connection, the network learns the residual image (HR - LR) directly, significantly improving training stability and performance over learning the full HR mapping.
+\end{itemize}
+\end{enumerate}
+
+
+
+
+
+\subsection{Very Deep Super Resolution (VDSR)}
+The VDSR model uses a deep, 20-layer CNN architecture pulled from the VDSR paper \cite{VDSR}.
+\begin{itemize}
+    \item \textbf{Input Preparation:} The low resolution input image is up scaled (using bicubic interpolation) to the desired high-resolution size before being fed into the network.
+    \item \textbf{Deep Feature Mapping:} The network consists of a 20 layer stack of Conv2D (3x3 kernel, 64 channel) and ReLU layers. The depth allows the model to learn highly complex and non-linear mappings to capture a larger receptive field.
+    \item \textbf{Global Residual Connection:} The VDSR uses a global residual connection, basically the input image is fed back in after the 20-layer network. The loss function is the standard MSE between the learned and true residual.
+    \item The model is run for 50 epochs with AdamW as the optimizer. A scheduler is used to adjust the learning rate at 30 and 40 epochs by scaling the LR factor by 0.1. This helps the model avoid falling into local minima or a plateau. 
+\end{itemize}
+
+\subsection{DSFSR: Deep Sparse Feature Super-Resolution (Completed Work)}
+To create a novel and substantial project, we implement Deep Sparse Feature Super-Resolution (DSFRS), a hybrid approach that integrates sparsity constraints on feature representation. We replace the SRCNN base with a deeper convolutional network (VDSR) to address the limitations of the three-layer SRCNN. Instead of merely adding an L1 penalty to the image output, we introduce a Sparsity Regularization Term ($\mathcal{L}_{sparsity}$) that penalizes the $\mathbf{L1}$ norm of selected intermediate feature maps ($\mathbf{F}_i$) within the deeper network. This forces the internal representation to be inherently sparse, mirroring the principle of sparse coding.
+$$\mathcal{L}_{Total} = \mathcal{L}_{Reconstruction} + \lambda \cdot ||\mathbf{F}_i||_1$$
+\begin{enumerate}
+    \item \textbf{Extracting the Feature Map:} During the forward pass the model returns both the predicted image and an intermediate feature map. 
+    \item \textbf{Calculating the L1 Norm: } The L1 norm is of the feature map is calculated by summing up the absolute values of all elements within that feature map tensor, then taking the mean across the batch. 
+    \item \textbf{Combining Total Loss:} The total loss is computed by adding the reconstruction loss (MSE on residuals and original loss) and the scaled L1 Sparsity Regularization Term $L_{sparsity}$. This forces the internal feature representations are also sparse, not just the output feature map. 
+\end{enumerate}
+\subsection{EDLSR (Current Work)}
+The primary objective is to implement a robust End-to-End Dictionary Learning system, conceptually derived from SRDD \cite{EDLSR}, where the sparse HR dictionary ($\mathbf{D}_H \in \mathbf{R}^{C \times N \times s^2}$) is explicitly learned jointly with the network weights.
+\begin{itemize}
+    \item Design a network that functions as a coefficient predictor, $\mathbf{E}_{\phi}$, which processes the $\text{LR}$ input ($\mathbf{X}_{\text{LR}}$) to output the sparse coefficient map ($\boldsymbol{\alpha} \in \mathbf{R}^{N \times H \times W}$).
+    \item The HR dictionary $\mathbf{D}_H$ is implemented as a set of learnable parameters (nn.Parameter) or generated by a sub-network (such as in SRDD).
+    \item The final $\text{HR}$ image ($\mathbf{Y}_{\text{HR}}$) is reconstructed via a weighted linear combination of the dictionary atoms: $$\mathbf{Y}_{\text{HR}} = \sum_{n=1}^{N} \mathbf{D}_{H, n} \otimes \boldsymbol{\alpha}_n$$
+    \item  The system is optimized end-to-end to ensure the sparse priors are learned and specialized for the SR task.
+\end{itemize}
+
+\subsection{SR-INR (Current Work)}
+The parallel objective is to explore SR using a Generative Implicit Prior, where the traditional dictionary is replaced by an Implicit Neural Representation INR $\mathbf{G}_\theta$ borrowed from the SINR paper concepts \cite{INR}.
+\begin{itemize}
+    \item Encoder Block ($\mathbf{E}_\phi$): A CNN (based on VDSR) acts as an encoder, processing the LR image ($\mathbf{X}_{\text{LR}}$) to predict a highly compact latent code ($\mathbf{z} \in \mathbf{R}^{D_{\text{latent}}}$).
+    \item INR Block ($\mathbf{G}_\theta$): The INR is a small MLP that uses the latent code $\mathbf{z}$ as its continuous, non-linear prior to generate the $\text{HR}$ image patch ($\mathbf{Y}_{\text{patch}}$). The INR is defined as a continuous function $f_{\theta}(\mathbf{c}, \mathbf{z}) \to \mathbf{v}$, where $\mathbf{c}$ is the coordinate and $\mathbf{v}$ is the signal value.
+    \item Sparsity Objective: The method requires enforcing sparsity directly on the latent code $\mathbf{z}$ via an $\mathbf{L1}$ regularization term in the overall loss function ($\mathcal{L}_{\text{sparsity}} = \lambda ||\mathbf{z}||_1$).
+\end{itemize}
+
+\subsection{Score Metrics}
+To evaluate the different SR models, we use a combination of fidelity-based metrics (PSNR, SSIM) and perceptual metrics (BRISQUE, LPIPS, FID).
+\begin{itemize}
+    \item \textbf{Fidelity -based Metrics:} \textbf{PSNR} (Peak Signal-to-Noise Ratio) measures pixel-level reconstruction accuracy. Higher PSNR indicates better fidelity. \textbf{SSIM} (Structural Similarity Index) compares structural information and is more perceptually relevant than PSNR.
+    \item \textbf{BRISQUE} (Blind/Referenceless Image Quality Score) is a no-reference metric that evaluates how natural an image looks. Lower scores indicate more realistic textures. In SR, BRISQUE helps detect oversmoothing, which is common in SRCNN and VDSR.
+    \item \textbf{LPIPS} (Learned Perceptual Image Patch Similarity \cite{LPIPS}) measures perceptual distance between SR and HR images using deep features from a trained network (VGG/AlexNet). Lower scores indicate closer perceptual similarity. In SR, LPIPS is an effective indicator of whether fine textures and high-frequency details are preserved.
+    \item \textbf{FID} (Frechet Inception Distance \cite{FID}) compares the feature distributions of an entire set of SR images to the HR ground-truth set using an Inception network. Lower scores indicate that the SR outputs collectively look closer to real high-resolution images.
+\end{itemize}
+Evaluation: All metrics are computed on the same 150-image set. PSNR, SSIM, BRISQUE, and LPIPS are computed per image, while FID is calculated once per model as a set statistic.
+
+\subsection{Google CoLab}
+All implementations will be run on Google Colab as it provides ideal Python support and GPU access. Our models will be run with either the Nvidia A100, L4, and T4 GPUs. The specific type depends on its performance and availability on Colab.
+
+\section{Current Results}
+\subsection{Test Images}
+% mentioning this shortly since the result comparison's last point talks about this in detail
+Figure \ref{fig:1} shows the visual output of all the SR models on test images compared with their corresponding HR ground truth and LR input images. 
+
+\subsection{Violin Plots}
+Figures \ref{fig:2} and \ref{fig:3} present violin plots of PSNR, SSIM, BRISQUE, and LPIPS scores for each model. These plots visualize both the distribution of metrics and the spread/variance of model performance across the dataset. Figure \ref{fig:3} shows the distribution specifically for the DSFSR model, highlighting the effect of feature-map sparsity on the overall metrics.\\
+\textbf{Interpretation:} A wide violin shape indicates high variability between images, while a narrow or peaked shape indicates consistent performance.\\
+
+
+% \subsection{Evaluation Metrics seen in Table 1}
+% Removing this since this is discussed in Results Comparison 
+
+\section{Discussion and Conclusion}
+
+\subsection{Results Comparison}
+To compare results, we examine the mean metric scores from Table \ref{tab:1} together with the violin plots of the metric scores in Figures \ref{fig:2} and \ref{fig:3}. These jointly reveal how reconstruction fidelity, perceptual realism, and model consistency improve across the incremental model variants.
+\begin{itemize}
+    \item Baseline Models (SRCNN, 50 vs 5500 epochs): The 50-epoch baseline model performs poorly across all the scores. This reflects both undertraining and the architectural limitations of a shallow CNN. With extensive training (5500 epochs), it improves substantially.
+    \item SRCNN with Residual Learning: Adding a residual-prediction significantly improves performance. Residual SRCNN achieves one of the highest PSNR (34.87 dB) and low LPIPS, demonstrating that learning residuals stabilizes training and captures finer details. BRISQUE also improves, confirming a better balance between smoothness and sharpness.
+    \item SRCNN with L1 Sparsity Regularization: Shows moderate improvements in perceptual metrics but lower PSNR than Residual SRCNN. L1 alone could not provide sufficient structural information, resulting in slightly reduced fidelity but improved naturalness.
+    \item Combined Model (SRCNN + Residual + Sparsity) yields a balanced model with strong PSNR, high SSIM, and improved LPIPS. BRISQUE (37.06) is among the best SRCNN variants, indicating that the combination helps preserve both structure and natural texture.
+    \item VDSR vs DSFSR: VDSR provides a significant improvement due to its 20-layer depth and global residual connections. The DSFSR model slightly outperforms VDSR in PSNR and SSIM, and achieves the best LPIPS score (0.1130), indicating better textures. BRISQUE remains comparable to VDSR, as expected, since both networks prioritize fidelity and structural accuracy. DSFSR does not degrade BRISQUE even with sparsity constraints, indicating that sparsity regularization did not introduce unwanted artifacts.
+    \item FID Comparison: Among the SRCNN variants, Residual SRCNN performs best (FID 51.166), followed by the combined SRCNN + Residual + L1 model (FID 57.432). Interestingly, VDSR and DSFSR have higher FID scores (78), even though they achieve better LPIPS and SSIM. This suggests that deeper models are sharper and more accurate, but their texture distributions differ more from natural HR images. 
+    \item The violin plots in Figures \ref{fig:2} and \ref{fig:3} provide a visual summary of how each model performs. For PSNR and SSIM, deeper models - VDSR and DSFSR exhibit tighter distributions, indicating they produce consistently high reconstruction quality across the dataset. In contrast, the BRISQUE and LPIPS plots show that shallower models have wider spreads, reflecting inconsistent perceptual quality and frequent oversmoothing. DSFSR shows a more compact LPIPS distribution than VDSR, suggesting greater perceptual similarity to HR images.
+    \item Figure \ref{fig:1} shows the visual performance of all models on some test images. Adding an L1 loss to the baseline SRCNN loss slightly improves edge sharpness, while adding a residual connection seems to reduce over-smoothing. The combined SRCNN + Residual + L1 model recovers clearer edges but still struggles with high-frequency textures. In contrast, deeper models such as EDSR and DFSR preserve much finer structural details, reduce artifacts, and better approximate the HR ground truth. These qualitative improvements align with the trends observed in the quantitative metrics.
+\end{itemize}
+
+\subsection{Current and Future Work}
+Currently, we are working on implementing the End-To-End Dictionary Learning Super-Resolution (EDLSR). This method is a fusion of the deep CNN models and classical sparse representation techniques. To implement EDLSR, we are working on choosing a sparsity algorithm (e.g. ISTA or LISTA) and implementing our own Sparse layer into the VDSR network. The final model we will implement is the SR-INR \cite{INR}. The final submission will incorporate a comprehensive comparison between the DSFSR, EDLSR, and SR-INR.
+
+\subsection{Difficulties}
+\begin{itemize}
+    \item When running the Pure Sparse Representation Implementation, there were some issues encountered due to the original code using some libraries that aren't well supported. One of these libraries is Spams which has a method for dictionary learning. However, Spams is a python interface for a C++ library which isn't pre-installed on Colab and needs complex C++ dependencies. For this reason, we decided to use the better supported scikit-learn package to train the dictionaries which is already installed on Colab.
+    \item For the, Pure Sparse Representation Implementation, the original implementation assumed only greyscale or color images were used but didnt account for images using the alpha channel (RGBA), causing an error. To account for this, we added a check to remove the alpha channel before to converting greyscale before extracting patches from it. There were also some other issues in the baseline code, due to it being outdated, that hindered its ability to produce output images for testing and comparison. However, it was good that these issues were identified early, as this helps us refine our future implementation.
+    \item A single greatest difficulty in constructing the CNNs, specifically for VDSR and DSFSR was ensuring proper dimensionality changes between input to output and to testing later on. A lot of debugging had to be done to make sure the images were in the proper tensor format to input to the network and then brought back to the correct format for testing. Pre-processing and post-processing took more time than the actual network for some of the CNNs!
+    \item GPU access in Google Colab was limited due to only a set amount of compute units available. So at times we had to use the CPU which was more time-intensive.
+\end{itemize}
+
+ 
+
+\subsubsection*{Work Done by Each Member}
+\textbf{Hershen Nair:} Analyzed Sparse Representation model. Write-ups for Abstract, Sections 1, 2, 3.1, 3.8, 5.3\\
+\textbf{Srijan Pal:} Developing and implementing Score Metrics. Write-ups for Sections 3.7, 4.1, 4.2 5.1 \\
+\textbf{Vasisht Natamai:} Developing and implementing DSFSR. Write-ups for sections 3.2, 3.3, 3.4, 3.5, 3.6, 5.2
+
+\newpage
+
+\bibliography{refs}
+\bibliographystyle{refs}
+
+\begin{figure*}[h]
+    \centering
+    \small
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/srcnn5500_2.png}} \\ \vspace{0.1em}
+        \subfloat[SRCNN with 5500 epochs]
+        {\includegraphics[width=\linewidth]{test_imgs/srcnn5500_4.png}} \\ \vspace{0.1em}
+        
+    \end{minipage}
+    \hfill 
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/srcnn50_2.png}} \\ \vspace{0.1em}
+        \subfloat[SRCNN with 50 epochs]
+        {\includegraphics[width=\linewidth]{test_imgs/srcnn50_4.png}} \\ \vspace{0.1em}
+    \end{minipage}
+    
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/srcnnres_2.png}} \\ \vspace{0.1em}
+        \subfloat[SRCNN with Residual Connection]
+        {\includegraphics[width=\linewidth]{test_imgs/srcnnres_4.png}} \\ \vspace{0.1em}  
+    \end{minipage}
+    \hfill 
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/srcnnL1_2.png}} \\ \vspace{0.1em}
+       \subfloat[SRCNN with L1 penalty]
+        {\includegraphics[width=\linewidth]{test_imgs/srcnnL1_4.png}} \\ \vspace{0.1em}
+    \end{minipage}
+
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/srcnnresl1_2.png}} \\ \vspace{0.1em}
+        \subfloat[SRCNN with Residual and L1 Penalty]
+        {\includegraphics[width=\linewidth]{test_imgs/srcnnresl1_4.png}} \\ \vspace{0.1em}  
+    \end{minipage}
+    \hfill 
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/vdrs_2.png}} \\ \vspace{0.1em}
+       \subfloat[VDRS]
+        {\includegraphics[width=\linewidth]{test_imgs/vdrs_4.png}} \\ \vspace{0.1em}
+    \end{minipage}
+    
+    \begin{minipage}{0.5\textwidth}
+        \centering
+        {\includegraphics[width=\linewidth]{test_imgs/dsfsr_2.png}} \\ \vspace{0.2em}
+        \subfloat[DSFSR]
+        {\includegraphics[width=\linewidth]{test_imgs/dsfsr_4.png}} \\ \vspace{0.2em}  
+    \end{minipage}
+    \caption{Test Images by Model}
+    \label{fig:1}
+\end{figure*}
+
+
+\begin{figure*}[h]
+    \centering
+    \small
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \subfloat[SRCNN with 5500 epochs]
+        {\includegraphics[width=\linewidth]{eval_imgs/Esrcnn_5500.png}} \\ \vspace{0.1em}
+    \end{minipage}
+    \hfill 
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \subfloat[SRCNN with 50 epochs]
+        {\includegraphics[width=\linewidth]{eval_imgs/Esrcnn_50.png}} \\ \vspace{0.1em}
+    \end{minipage}
+
+    
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        
+        \subfloat[SRCNN with Residual Connection]
+        {\includegraphics[width=\linewidth]{eval_imgs/Esrcnn_res.png}} \\ \vspace{0.1em}  
+    \end{minipage}
+    \hfill 
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        
+       \subfloat[SRCNN with L1 penalty]
+        {\includegraphics[width=\linewidth]{eval_imgs/Esrcnn_L1.png}} \\ \vspace{0.1em}
+    \end{minipage}
+
+     \begin{minipage}{0.48\textwidth}
+        \centering
+        \subfloat[SRCNN with Residual and L1 Penalty]
+        {\includegraphics[width=\linewidth]{eval_imgs/Esrcnn_res_l1.png}} \\ \vspace{0.1em}  
+    \end{minipage}
+    \hfill 
+    \begin{minipage}{0.48\textwidth}
+        \centering
+       \subfloat[VDRS]
+        {\includegraphics[width=\linewidth]{eval_imgs/Evdsr.png}} \\ \vspace{0.1em}
+    \end{minipage}
+    \clearpage
+    
+   
+    \caption{Violin Plots by Model}
+    \label{fig:2}
+\end{figure*}
+
+\clearpage
+
+\begin{figure*}[h]
+    \centering
+    \includegraphics[width=.6\textwidth]{eval_imgs/Edsfsr.png}
+    \caption{DSFSR Violin Plot}
+    \label{fig:3}
+\end{figure*}
+
+\begin{table}[h]
+    \centering
+    \begin{tabularx}{\textwidth}{|X|X|X|X|X|X|}\hline
+       Model  &Mean PSNR (dB)  &Mean SSIM  & Mean BRISQUE  &Mean LPIPS  &FID (HR set vs SR set) \\\hline
+        SRCNN 5500 Epochs & 34.065 &0.9128  &37.82  &0.1556  &62.236 \\\hline
+        SRCNN 50 Epochs & 31.101 &0.7592  &55.19  &0.3437  &129.732 \\\hline
+         SRCNN + Residual& 34.866 &0.9311  &37.33  &0.1217  &51.166 \\\hline
+        SRCNN + Sparsity & 33.331 & 0.8883 &40.72  &0.1964  &75.431 \\\hline
+        SRCNN + Residual + Sparsity & 34.476 &0.9239  &37.06  & 0.1396 &57.432 \\\hline
+         VDSR& 34.995 &0.9318  &38.35  &0.1159  &78.279 \\\hline
+         DSFSR& 35.124 & 0.9344 &37.87  &0.1130  &79.669 \\\hline
+    \end{tabularx}
+    \caption{Evaluation Metrics Table}
+    \label{tab:1}
+\end{table}
+\end{document}
