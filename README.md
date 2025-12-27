@@ -1,4 +1,4 @@
-# EE5561_Final_Project
+# Sparsity focused Super Resolution with Deep Learning
 ## Directions to run our Project 
 * Our Project has 2 main .ipynb files that you can upload into Google CoLab, a GPU connection is required (we typically used the A100 and T4 GPU)
 * Download the CodeFiles.zip file from the Repo
